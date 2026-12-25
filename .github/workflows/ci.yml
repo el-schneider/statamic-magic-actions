@@ -33,3 +33,24 @@ jobs:
       - run: npx playwright install chromium --with-deps
       - run: npm run build
       - run: composer run ci
+
+  # In this workflow, so it runs only after every check passed. Not for actions: the token may not change workflows.
+  dependabot-merge:
+    name: Merge Dependabot patch and minor updates
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    needs: [ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: dependabot/fetch-metadata@v2.2.0
+        id: metadata
+
+      - if: contains(fromJSON('["version-update:semver-patch", "version-update:semver-minor"]'), steps.metadata.outputs.update-type) && steps.metadata.outputs.package-ecosystem != 'github_actions'
+        run: gh pr merge --merge --match-head-commit "$HEAD_SHA" "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
